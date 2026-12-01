@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teoría del todo — simulación</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Outfit:wght@340;500;640&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #07060d;
+    --gold: #f0d08a;
+    --gold-dim: #a8884a;
+    --ink: #f4efe4;
+    --muted: #b7ad9c;
+    --line: rgba(240, 208, 138, 0.28);
+    --panel: rgba(12, 10, 18, 0.78);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: Outfit, "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+  canvas#sim { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  header {
+    position: fixed; top: 22px; left: 28px; z-index: 2;
+    max-width: min(640px, calc(100vw - 400px));
+    pointer-events: none;
+  }
+  header h1 {
+    font-family: Fraunces, Georgia, serif;
+    font-weight: 560;
+    font-size: clamp(28px, 3vw, 44px);
+    letter-spacing: -0.03em;
+    margin: 0 0 4px;
+    line-height: 0.95;
+  }
+  header p { margin: 0; color: var(--muted); font-size: 14px; letter-spacing: 0.01em; }
+  header .sig { margin-top: 8px; color: var(--gold); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; }
+  aside {
+    position: fixed; top: 18px; right: 18px; bottom: 18px; width: 332px; z-index: 2;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    backdrop-filter: blur(16px);
+    padding: 16px 16px 12px;
+    display: flex; flex-direction: column; gap: 10px;
+    overflow: auto;
+  }
+  aside h2 {
+    font-family: Fraunces, Georgia, serif;
+    font-size: 22px; font-weight: 560; margin: 0;
+  }
+  .phase-kicker { color: var(--gold); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; }
+  .story { color: var(--muted); font-size: 13.5px; line-height: 1.45; margin: 0; min-height: 3.9em; }
+  .formula {
+    font-family: Fraunces, Georgia, serif;
+    font-size: 13px; line-height: 1.45;
+    color: var(--gold);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    padding: 8px 0;
+  }
+  .formula small { display: block; color: var(--muted); font-family: Outfit, sans-serif; font-size: 11px; margin-top: 4px; }
+  dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; font-size: 12.5px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  canvas#chart { width: 100%; height: 88px; background: rgba(255,255,255,0.03); border-radius: 10px; }
+  .legend { display: flex; gap: 12px; font-size: 11px; color: var(--muted); }
+  .legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: middle; border-radius: 2px; }
+  .note { color: #8d8476; font-size: 11px; line-height: 1.4; margin: 0; }
+  footer {
+    position: fixed; left: 22px; bottom: 18px; z-index: 2;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    max-width: calc(100vw - 390px);
+  }
+  button, .chip {
+    font: 500 13px Outfit, sans-serif;
+    color: var(--ink);
+    background: rgba(20, 16, 28, 0.82);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 8px 12px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--gold); }
+  button.active { background: rgba(240, 208, 138, 0.16); border-color: var(--gold); color: var(--gold); }
+  label.slider {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(20, 16, 28, 0.82);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12px; color: var(--muted);
+  }
+  input[type="range"] { width: 110px; accent-color: #e0b85a; }
+  #seek { width: min(420px, 36vw); }
+  @media (max-width: 980px) {
+    aside { position: fixed; top: auto; width: auto; left: 12px; right: 12px; bottom: 64px; max-height: 42vh; }
+    header { max-width: calc(100% - 40px); }
+    footer { max-width: calc(100% - 24px); }
+  }
+</style>
+</head>
+<body>
+<canvas id="sim"></canvas>
+<header>
+  <div class="sig">Modelo de Derik Pinto · 4 de abril de 2026</div>
+  <h1>Óvulo, fusión y expansión</h1>
+  <p id="caption">Un estado cuántico dentro del óvulo de creación.</p>
+</header>
+<aside>
+  <div class="phase-kicker" id="kicker">Fase</div>
+  <h2 id="phaseName">Óvulo de creación</h2>
+  <p class="story" id="story"></p>
+  <div class="formula">
+    T<sub>dorada</sub> = 1,5 × (años / 1,38×10<sup>10</sup>)
+    <small>S′ = ∫ d⁴x √−g [ R/(16πG) + log S<sub>p</sub> + log φ ] φ<sub>cos</sub></small>
+  </div>
+  <dl>
+    <dt>Edad cósmica</dt><dd id="vAge">—</dd>
+    <dt>Temperatura dorada</dt><dd id="vGold">—</dd>
+    <dt>Temperatura del plasma</dt><dd id="vPlasma">—</dd>
+    <dt>Escala a (fusión)</dt><dd id="vA">—</dd>
+    <dt>Escala de referencia</dt><dd id="vAref">—</dd>
+    <dt>S<sub>p</sub> (T / T<sub>hoy</sub>)</dt><dd id="vSp">—</dd>
+    <dt>Campo φ</dt><dd id="vPhi">—</dd>
+    <dt>Acción acumulada S′</dt><dd id="vS">—</dd>
+    <dt>Fusiones</dt><dd id="vF">0</dd>
+  </dl>
+  <canvas id="chart" width="600" height="176"></canvas>
+  <div class="legend"><span><i style="background:#f0d08a"></i>T dorada</span><span><i style="background:#7ee0ff"></i>plasma (log)</span></div>
+  <p class="note">El óvulo se resuelve como onda cuántica 2D. Al fundirse, las partículas liberan energía cinética y esa densidad entra en una ecuación de Friedmann de juguete: el espacio crece porque la reacción en cadena lo empuja. La temperatura dorada es exactamente tu fórmula. La del plasma es la analogía cosmológica T ∝ 1/a, del plasma caliente al fondo frío.</p>
+</aside>
+<footer>
+  <button id="btnPlay" type="button">Pausa</button>
+  <button id="btnReset" type="button">Reiniciar</button>
+  <button id="btnCollapse" type="button">Colapsar onda</button>
+  <button id="btnClock" type="button">Reloj logarítmico</button>
+  <label class="slider">Velocidad <input id="speed" type="range" min="0.25" max="4" step="0.25" value="1"></label>
+  <label class="slider">Fusión <input id="intense" type="range" min="0.2" max="2" step="0.05" value="1"></label>
+  <label class="slider">Tiempo <input id="seek" type="range" min="0" max="48" step="0.05" value="0"></label>
+  <button type="button" data-jump="0">Óvulo</button>
+  <button type="button" data-jump="8">Superposición</button>
+  <button type="button" data-jump="16">Fusión</button>
+  <button type="button" data-jump="24">Niebla</button>
+  <button type="button" data-jump="34">Expansión</button>
+</footer>
+<script>
+const DURATION = 48;
+const N = 64;
+const L = 2;
+const DX = L / N;
+const OMEGA = 7;
+const AX = 0.74;
+const AY = 0.58;
+
+const PHASES = [
+  { t: 0,  name: "Óvulo de creación",
+    caption: "Un estado cuántico dentro del óvulo de creación.",
+    story: "Todo está encerrado. La barrera atómica de luz mantiene la onda en un pozo, antes de que exista un afuera." },
+  { t: 8,  name: "Superposición",
+    caption: "Fotón y luz dispersada, a la vez.",
+    story: "El estado es suma de dos modos. La mancha de probabilidad se mece de un lado al otro: las dos ramas están vivas al mismo tiempo. El fotón recorre la barrera." },
+  { t: 16, name: "Fusión en cadena",
+    caption: "Las partes de la onda caen hacia una unidad.",
+    story: "Una atracción junta la nube. Cuando nace la unidad central, el choque enciende a las vecinas y la reacción se propaga." },
+  { t: 24, name: "Niebla creadora",
+    caption: "La barrera cede y sale la niebla.",
+    story: "El óvulo se abre. Lo que era un estado encerrado sale como niebla: probabilidad y partículas, el plasma del principio." },
+  { t: 34, name: "Expansión",
+    caption: "La presión de la fusión estira el espacio.",
+    story: "La energía cinética de la cadena alimenta el factor de escala. El plasma se enfría al estirarse. Tu temperatura dorada crece con los años de ese universo." },
+];
+
+const sim = document.getElementById("sim");
+const ctx = sim.getContext("2d", { alpha: false });
+const chart = document.getElementById("chart");
+const cctx = chart.getContext("2d");
+const off = document.createElement("canvas");
+off.width = N; off.height = N;
+const octx = off.getContext("2d", { willReadFrequently: true });
+const img = octx.createImageData(N, N);
+
+const re = new Float64Array(N * N);
+const im = new Float64Array(N * N);
+const dens = new Float64Array(N * N);
+const rowRe = new Float64Array(N);
+const rowIm = new Float64Array(N);
+const KX = new Float64Array(N);
+for (let n = 0; n < N; n++) {
+  const kk = n <= N / 2 ? n : n - N;
+  KX[n] = (2 * Math.PI * kk) / L;
+}
+const X = new Float64Array(N * N);
+const Y = new Float64Array(N * N);
+for (let j = 0; j < N; j++) {
+  for (let i = 0; i < N; i++) {
+    const idx = j * N + i;
+    X[idx] = -1 + (i + 0.5) * DX;
+    Y[idx] = -1 + (j + 0.5) * DX;
+  }
+}
+
+const state = {
+  t: 0,
+  acc: 0,
+  running: true,
+  speed: 1,
+  intensity: 1,
+  logClock: true,
+  collapsed: false,
+  fftOK: false,
+  wall: 1,
+  trap: 1,
+  a: 1,
+  H: 0,
+  Hprev: 0,
+  rho: 0,
+  phi: 1,
+  phiCos: 0.15,
+  Sp: 1,
+  S: 0,
+  fusions: 0,
+  peak0: 1,
+  sampled: false,
+  pdeOn: true,
+  photonTh: 0.6,
+  photonR: 1,
+  particles: [],
+  shocks: [],
+  stars: [],
+  hist: [],
+};
+
+function mulberry(seed) {
+  let s = seed >>> 0;
+  return function rand() {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+let rand = mulberry(0xD311C0DE);
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function lerp(a, b, u) { return a + (b - a) * u; }
+function smoothstep(a, b, x) {
+  const u = clamp((x - a) / (b - a), 0, 1);
+  return u * u * (3 - 2 * u);
+}
+function phaseAt(t) {
+  let p = PHASES[0];
+  for (const ph of PHASES) if (t >= ph.t) p = ph;
+  return p;
+}
+function ellipseE(x, y) { return (x * x) / (AX * AX) + (y * y) / (AY * AY); }
+
+function fft1d(real, imag, invert) {
+  const n = real.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      const tr = real[i]; real[i] = real[j]; real[j] = tr;
+      const ti = imag[i]; imag[i] = imag[j]; imag[j] = ti;
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = ((invert ? 2 : -2) * Math.PI) / len;
+    const wRe = Math.cos(ang);
+    const wIm = Math.sin(ang);
+    const half = len >> 1;
+    for (let i = 0; i < n; i += len) {
+      let curRe = 1, curIm = 0;
+      for (let j = 0; j < half; j++) {
+        const a = i + j;
+        const b = a + half;
+        const vr = real[b] * curRe - imag[b] * curIm;
+        const vi = real[b] * curIm + imag[b] * curRe;
+        real[b] = real[a] - vr;
+        imag[b] = imag[a] - vi;
+        real[a] += vr;
+        imag[a] += vi;
+        const nRe = curRe * wRe - curIm * wIm;
+        curIm = curRe * wIm + curIm * wRe;
+        curRe = nRe;
+      }
+    }
+  }
+  if (invert) {
+    for (let i = 0; i < n; i++) { real[i] /= n; imag[i] /= n; }
+  }
+}
+
+function fft2d(real, imag, invert) {
+  for (let j = 0; j < N; j++) {
+    const off = j * N;
+    for (let i = 0; i < N; i++) { rowRe[i] = real[off + i]; rowIm[i] = imag[off + i]; }
+    fft1d(rowRe, rowIm, invert);
+    for (let i = 0; i < N; i++) { real[off + i] = rowRe[i]; imag[off + i] = rowIm[i]; }
+  }
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) { rowRe[j] = real[j * N + i]; rowIm[j] = imag[j * N + i]; }
+    fft1d(rowRe, rowIm, invert);
+    for (let j = 0; j < N; j++) { real[j * N + i] = rowRe[j]; imag[j * N + i] = rowIm[j]; }
+  }
+}
+
+function testFFT() {
+  const a = new Float64Array(N);
+  const b = new Float64Array(N);
+  a[3] = 1;
+  fft1d(a, b, false);
+  fft1d(a, b, true);
+  return Math.abs(a[3] - 1) < 1e-6 && Math.abs(a[0]) < 1e-6 && Math.abs(b[3]) < 1e-6;
+}
+
+function normalize() {
+  let s = 0;
+  for (let i = 0; i < re.length; i++) s += re[i] * re[i] + im[i] * im[i];
+  s *= DX * DX;
+  if (s < 1e-18) return 0;
+  const inv = 1 / Math.sqrt(s);
+  let peak = 0;
+  for (let i = 0; i < re.length; i++) {
+    re[i] *= inv; im[i] *= inv;
+    const d = re[i] * re[i] + im[i] * im[i];
+    dens[i] = d;
+    if (d > peak) peak = d;
+  }
+  return peak;
+}
+
+function initWave() {
+  const pref = Math.sqrt(OMEGA / Math.PI);
+  for (let idx = 0; idx < N * N; idx++) {
+    const x = X[idx], y = Y[idx];
+    const g = pref * Math.exp(-0.5 * OMEGA * (x * x + y * y));
+    const excited = Math.sqrt(2 * OMEGA) * x * g;
+    re[idx] = (g + excited) / Math.SQRT2;
+    im[idx] = 0;
+  }
+  state.peak0 = normalize() || 1;
+}
+
+function mulPhase(idx, phase) {
+  const c = Math.cos(phase), s = Math.sin(phase);
+  const r0 = re[idx], i0 = im[idx];
+  re[idx] = r0 * c - i0 * s;
+  im[idx] = r0 * s + i0 * c;
+}
+
+function evolveWave(dt) {
+  const g = -0.55 * state.intensity * smoothstep(15, 18, state.t) * (1 - smoothstep(22.5, 24.5, state.t));
+  const half = dt * 0.5;
+  let peak = 0;
+  for (let i = 0; i < re.length; i++) {
+    dens[i] = re[i] * re[i] + im[i] * im[i];
+    if (dens[i] > peak) peak = dens[i];
+  }
+  const gUse = peak > 28 ? 0 : g;
+
+  for (let pass = 0; pass < 2; pass++) {
+    if (pass === 1) {
+      for (let i = 0; i < re.length; i++) dens[i] = re[i] * re[i] + im[i] * im[i];
+    }
+    for (let i = 0; i < re.length; i++) {
+      const x = X[i], y = Y[i];
+      const e = ellipseE(x, y);
+      const V = state.trap * 0.5 * OMEGA * OMEGA * (x * x + y * y)
+        + state.wall * 70 * smoothstep(0.9, 1.22, e)
+        + gUse * dens[i];
+      mulPhase(i, -V * half);
+    }
+    if (pass === 0) {
+      fft2d(re, im, false);
+      for (let j = 0; j < N; j++) {
+        const ky = KX[j];
+        const ky2 = ky * ky;
+        for (let i = 0; i < N; i++) {
+          mulPhase(j * N + i, -0.5 * (KX[i] * KX[i] + ky2) * dt);
+        }
+      }
+      fft2d(re, im, true);
+    }
+  }
+  return normalize();
+}
+
+function collapseWave() {
+  let left = 0, right = 0;
+  for (let i = 0; i < re.length; i++) {
+    const p = re[i] * re[i] + im[i] * im[i];
+    if (X[i] >= 0) right += p; else left += p;
+  }
+  const goRight = rand() < right / (left + right + 1e-18);
+  const side = goRight ? 1 : -1;
+  for (let i = 0; i < re.length; i++) {
+    const m = 0.5 * (1 + Math.tanh((side * X[i]) / 0.045));
+    re[i] *= m; im[i] *= m;
+  }
+  normalize();
+  state.collapsed = true;
+}
+
+function sampleParticles() {
+  const cdf = new Float64Array(N * N);
+  let sum = 0;
+  for (let i = 0; i < dens.length; i++) {
+    sum += dens[i];
+    cdf[i] = sum;
+  }
+  const out = [];
+  const n = 560;
+  for (let k = 0; k < n; k++) {
+    const target = rand() * sum;
+    let lo = 0, hi = cdf.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (cdf[mid] < target) lo = mid + 1; else hi = mid;
+    }
+    const i = lo % N;
+    const j = (lo / N) | 0;
+    const x = X[lo] + (rand() - 0.5) * DX;
+    const y = Y[lo] + (rand() - 0.5) * DX;
+    let vx = 0, vy = 0;
+    if (i > 0 && i < N - 1 && j > 0 && j < N - 1) {
+      const ix = j * N + (i + 1), ix0 = j * N + (i - 1);
+      const iy = (j + 1) * N + i, iy0 = (j - 1) * N + i;
+      const jr = re[lo], ji = im[lo];
+      const rho = jr * jr + ji * ji + 1e-8;
+      const dReX = (re[ix] - re[ix0]) / (2 * DX);
+      const dImX = (im[ix] - im[ix0]) / (2 * DX);
+      const dReY = (re[iy] - re[iy0]) / (2 * DX);
+      const dImY = (im[iy] - im[iy0]) / (2 * DX);
+      vx = (jr * dImX - ji * dReX) / rho;
+      vy = (jr * dImY - ji * dReY) / rho;
+    }
+    const hue = 28 + rand() * 36;
+    out.push({ x, y, vx, vy, cool: rand() * 0.2, hue, seed: k === 0 });
+  }
+  let best = 0, bestD = 1e9;
+  for (let k = 0; k < out.length; k++) {
+    const d = out[k].x * out[k].x + out[k].y * out[k].y;
+    if (d < bestD) { bestD = d; best = k; }
+  }
+  const core = out[best];
+  core.vx += 0.15 * state.intensity;
+  core.vy += 0.04 * state.intensity;
+  core.seed = true;
+  state.particles = out;
+  state.sampled = true;
+  state.shocks.push({ x: core.x, y: core.y, r: 0.02, a: 1 });
+}
+
+function stepParticles(dt) {
+  const parts = state.particles;
+  const heat = 0.09 * state.intensity;
+  const cell = 0.055;
+  const reach2 = 0.038 * 0.038;
+  const grid = new Map();
+  const keyOf = (x, y) => ((Math.floor(x / cell) + 80) << 12) | ((Math.floor(y / cell) + 80) & 4095);
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    p.cool -= dt;
+    const pull = (1 - smoothstep(24, 32, state.t)) * 0.35 * state.intensity;
+    p.vx += -p.x * pull * dt;
+    p.vy += -p.y * pull * dt;
+    if (state.t > 23 && state.t < 36) {
+      const swirl = 0.55 * smoothstep(23, 27, state.t) * (1 - smoothstep(33, 38, state.t));
+      const ang = Math.sin(p.y * 3.2 + state.t * 0.8) ;
+      const ang2 = Math.cos(p.x * 3.0 - state.t * 0.7);
+      p.vx += ang2 * swirl * dt;
+      p.vy += -ang * swirl * dt;
+    }
+  }
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    const key = keyOf(p.x, p.y);
+    let bucket = grid.get(key);
+    if (!bucket) { bucket = []; grid.set(key, bucket); }
+    bucket.push(i);
+  }
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (p.cool > 0) continue;
+    const cx0 = Math.floor(p.x / cell);
+    const cy0 = Math.floor(p.y / cell);
+    for (let oy = -1; oy <= 1; oy++) {
+      for (let ox = -1; ox <= 1; ox++) {
+        const bucket = grid.get(((cx0 + ox + 80) << 12) | ((cy0 + oy + 80) & 4095));
+        if (!bucket) continue;
+        for (const j of bucket) {
+          if (j <= i || p.cool > 0) continue;
+          const q = parts[j];
+          if (q.cool > 0) continue;
+          const dx = p.x - q.x, dy = p.y - q.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > reach2 || d2 < 1e-8) continue;
+          const inv = 1 / Math.sqrt(d2);
+          const kick = heat * (0.65 + 0.35 * Math.min(1, Math.sqrt(p.vx * p.vx + p.vy * p.vy + q.vx * q.vx + q.vy * q.vy)));
+          p.vx += dx * inv * kick;
+          p.vy += dy * inv * kick;
+          q.vx -= dx * inv * kick;
+          q.vy -= dy * inv * kick;
+          p.cool = 0.28;
+          q.cool = 0.28;
+          state.fusions += 1;
+          if (state.fusions % 18 === 0) {
+            state.shocks.push({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, r: 0.03, a: 1 });
+          }
+        }
+      }
+    }
+  }
+  let ke = 0;
+  for (const p of parts) {
+    const sp = Math.hypot(p.vx, p.vy);
+    if (sp > 0.62) { p.vx *= 0.62 / sp; p.vy *= 0.62 / sp; }
+    ke += 0.5 * (p.vx * p.vx + p.vy * p.vy);
+    p.x += (p.vx / state.a) * dt;
+    p.y += (p.vy / state.a) * dt;
+  }
+  ke /= parts.length;
+  state.rho = Math.max(ke, 1e-6);
+  state.Hprev = state.H;
+  state.H = Math.sqrt(state.rho / 3);
+  const aNew = state.a + state.a * state.H * dt * 0.55;
+  const damp = state.a / aNew;
+  for (const p of parts) { p.vx *= damp; p.vy *= damp; }
+  state.a = aNew;
+  for (let s = state.shocks.length - 1; s >= 0; s--) {
+    const sh = state.shocks[s];
+    sh.r += dt * 0.55;
+    sh.a -= dt * 0.8;
+    if (sh.a <= 0) state.shocks.splice(s, 1);
+  }
+  if (state.shocks.length > 8) state.shocks.splice(0, state.shocks.length - 8);
+}
+
+function cosmicClock(t) {
+  const start = 23;
+  if (t <= start) {
+    return { ageYears: 0, aRef: 0, Tgold: 0, Tplasma: 0, u: 0 };
+  }
+  const u = clamp((t - start) / (DURATION - start), 0, 1);
+  let ageYears;
+  if (state.logClock) {
+    const logY = Math.log10(1e-6) + u * (Math.log10(13.8e9) - Math.log10(1e-6));
+    ageYears = 10 ** logY;
+  } else {
+    ageYears = u * 13.8e9;
+  }
+  const aRef = Math.pow(ageYears / 13.8e9, 2 / 3);
+  const Tgold = 1.5 * (ageYears / 13.8e9);
+  const Tplasma = ageYears > 0 ? 2.725 / Math.max(aRef, 1e-15) : 0;
+  return { ageYears, aRef, Tgold, Tplasma, u };
+}
+
+function accumulateAction(dt) {
+  const clock = cosmicClock(state.t);
+  const Sp = clock.Tplasma > 0 ? clock.Tplasma / 2.725 : Math.max(state.phi, 1e-4);
+  const phi = Math.max(state.phi, 1e-4);
+  state.Sp = Sp;
+  state.phiCos = state.t < 16 ? 0.12 + 0.08 * Math.sin(state.t * 1.4) : lerp(0.2, 1, smoothstep(16, 30, state.t));
+  const Hdot = dt > 0 ? (state.H - state.Hprev) / dt : 0;
+  const R = 6 * (Hdot + 2 * state.H * state.H);
+  const curv = R / (16 * Math.PI);
+  const L = curv + Math.log(Sp) + Math.log(phi);
+  const sqrtg = state.a ** 3;
+  state.S += sqrtg * L * state.phiCos * dt;
+  state._Lparts = { curv, logSp: Math.log(Sp), logPhi: Math.log(phi) };
+  return clock;
+}
+
+function fixedStep(dt) {
+  state.t += dt;
+  state.wall = 1 - smoothstep(21, 29, state.t);
+  state.trap = 1 - smoothstep(22, 31, state.t);
+  state.photonTh += dt * (1.7 + 0.4 * Math.sin(state.t * 0.7));
+  state.photonR = state.t < 16 ? 1 : lerp(1, 0.06, smoothstep(16, 22.5, state.t));
+
+  if (state.pdeOn) {
+    const peak = evolveWave(dt);
+    state.phi = Math.sqrt(Math.max(peak, 0) / state.peak0);
+    if (state.collapseRequest) {
+      collapseWave();
+      state.collapseRequest = false;
+      state.phi = Math.sqrt(Math.max(dens.reduce((m, d) => Math.max(m, d), 0), 0) / state.peak0);
+    }
+    if (!state.sampled && state.t >= 22.4) sampleParticles();
+    if (state.t >= 31) {
+      state.phiFreeze = state.phi;
+      state.pdeOn = false;
+    }
+  } else if (state.phiFreeze) {
+    state.phi = Math.max(0.04, state.phiFreeze / Math.sqrt(state.a));
+  }
+  if (state.sampled) stepParticles(dt);
+  const clock = accumulateAction(dt);
+  if (state.hist.length === 0 || state.t - state.hist[state.hist.length - 1].t > 0.08) {
+    state.hist.push({ t: state.t, gold: clock.Tgold, plasma: clock.Tplasma, a: state.a });
+  }
+}
+
+function step(dt) {
+  state.acc += dt * state.speed;
+  const h = 1 / 60;
+  let guard = 0;
+  while (state.acc >= h && state.t < DURATION && guard < 8) {
+    fixedStep(h);
+    state.acc -= h;
+    guard++;
+  }
+  if (state.t >= DURATION) state.running = false;
+}
+
+function reset() {
+  rand = mulberry(0xD311C0DE);
+  state.t = 0;
+  state.acc = 0;
+  state.seekTarget = null;
+  state.collapsed = false;
+  state.collapseRequest = false;
+  state.wall = 1;
+  state.trap = 1;
+  state.a = 1;
+  state.H = 0;
+  state.Hprev = 0;
+  state.rho = 0;
+  state.phi = 1;
+  state.phiCos = 0.15;
+  state.Sp = 1;
+  state.S = 0;
+  state.fusions = 0;
+  state.sampled = false;
+  state.pdeOn = true;
+  state.photonTh = 0.6;
+  state.photonR = 1;
+  state.particles = [];
+  state.shocks = [];
+  state.hist = [];
+  initWave();
+}
+
+function makeStars() {
+  const rnd = mulberry(99);
+  state.stars = [];
+  for (let i = 0; i < 180; i++) {
+    state.stars.push({
+      x: (rnd() - 0.5) * 3.2,
+      y: (rnd() - 0.5) * 2.4,
+      z: 0.25 + rnd() * 0.75,
+      r: rnd(),
+    });
+  }
+}
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  sim.width = Math.floor(window.innerWidth * dpr);
+  sim.height = Math.floor(window.innerHeight * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener("resize", resize);
+resize();
+
+function cloudEdge() {
+  const ps = state.particles;
+  const growCam = Math.pow(state.a, 0.28);
+  if (ps.length === 0) return AX * growCam;
+  const rs = new Array(ps.length);
+  for (let i = 0; i < ps.length; i++) rs[i] = Math.hypot(ps[i].x, ps[i].y) * growCam;
+  rs.sort((a, b) => a - b);
+  return rs[Math.floor(ps.length * 0.9)];
+}
+
+function viewGeom() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const panel = w > 980 ? 360 : 0;
+  const cx = panel ? (w - panel) * 0.5 + 8 : w * 0.5;
+  const cy = h * 0.47;
+  const unit = Math.min(w - panel, h) * 0.3;
+  const grow = Math.pow(state.a, 0.55);
+  const pix = unit / Math.max(AX * 1.05, cloudEdge() * 1.2);
+  return { w, h, cx, cy, unit, grow, pix };
+}
+
+function paintWave() {
+  const data = img.data;
+  const leak = 1 - state.wall;
+  let maxD = 1e-8;
+  for (let i = 0; i < dens.length; i++) if (dens[i] > maxD) maxD = dens[i];
+  const fade = state.pdeOn ? 1 : clamp(1 - (state.t - 31) / 6, 0, 1);
+  for (let j = 0; j < N; j++) {
+    const row = (N - 1 - j) * N;
+    for (let i = 0; i < N; i++) {
+      const idx = j * N + i;
+      const d = dens[idx];
+      const e = ellipseE(X[idx], Y[idx]);
+      let mask = e < 1 ? 1 : leak * Math.exp(-(e - 1) * 3.2);
+      mask *= fade;
+      const t = clamp(d / (state.peak0 * 1.15), 0, 1);
+      const p = Math.pow(t, 0.72);
+      const r = lerp(18, 255, Math.pow(p, 0.55));
+      const g = lerp(8, 214, p);
+      const b = lerp(32, 150, Math.pow(p, 1.4));
+      const a = clamp(p * 255 * mask, 0, 255);
+      const o = (row + i) * 4;
+      data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = a;
+    }
+  }
+  octx.putImageData(img, 0, 0);
+}
+
+function draw() {
+  const { w, h, cx, cy, unit, grow, pix } = viewGeom();
+  ctx.fillStyle = "#07060d";
+  ctx.fillRect(0, 0, w, h);
+
+  const sky = ctx.createRadialGradient(cx, cy, 20, cx, cy, unit * 2.4);
+  sky.addColorStop(0, "rgba(46, 28, 72, 0.55)");
+  sky.addColorStop(0.45, "rgba(16, 12, 28, 0.2)");
+  sky.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  for (const s of state.stars) {
+    const stretch = 0.55 + 0.45 * Math.pow(state.a, 0.35) * s.z;
+    const px = cx + s.x * unit * 1.15 * stretch;
+    const py = cy - s.y * unit * 1.15 * stretch;
+    const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(state.t * 1.7 + s.r * 20));
+    ctx.fillStyle = `rgba(244,236,214,${0.15 + 0.55 * tw * s.z})`;
+    ctx.fillRect(px, py, s.z > 0.7 ? 2 : 1.2, s.z > 0.7 ? 2 : 1.2);
+  }
+
+  if (state.t > 30) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = `rgba(240,208,138,${0.05 + 0.08 * smoothstep(30, 40, state.t)})`;
+    ctx.lineWidth = 1;
+    const cells = 7;
+    const reach = pix * grow * 1.35;
+    for (let i = -cells; i <= cells; i++) {
+      ctx.beginPath();
+      ctx.moveTo(-reach, (i / cells) * reach);
+      ctx.lineTo(reach, (i / cells) * reach);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo((i / cells) * reach, -reach);
+      ctx.lineTo((i / cells) * reach, reach);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  paintWave();
+  const z = pix;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.filter = "blur(18px)";
+  ctx.drawImage(off, cx - z, cy - z, z * 2, z * 2);
+  ctx.filter = "none";
+  ctx.drawImage(off, cx - z, cy - z, z * 2, z * 2);
+  ctx.restore();
+
+  const crack = smoothstep(22, 32, state.t);
+  const membrane = (1 - smoothstep(27, 36, state.t)) * (0.35 + 0.65 * state.wall);
+  if (membrane > 0.02) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = `rgba(240, 208, 138, ${0.35 + 0.5 * membrane})`;
+    ctx.lineWidth = 2.2;
+    ctx.shadowColor = "rgba(240,208,138,0.8)";
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    const steps = 180;
+    for (let k = 0; k <= steps; k++) {
+      const th = (k / steps) * Math.PI * 2;
+      const gap = crack > 0 && (Math.sin(th * 3 + 0.7) > 1 - crack * 1.4);
+      const x = Math.cos(th) * AX * z;
+      const y = -Math.sin(th) * AY * z;
+      if (k === 0 || gap) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (state.photonR > 0.08 && state.t < 26) {
+    const px = cx + Math.cos(state.photonTh) * AX * state.photonR * z;
+    const py = cy - Math.sin(state.photonTh) * AY * state.photonR * z;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const g = ctx.createRadialGradient(px, py, 0, px, py, 22);
+    g.addColorStop(0, "rgba(255,248,220,0.95)");
+    g.addColorStop(0.4, "rgba(255,196,80,0.55)");
+    g.addColorStop(1, "rgba(255,196,80,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(px, py, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if (state.sampled) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const p of state.particles) {
+      const px = cx + p.x * pix * grow;
+      const py = cy - p.y * pix * grow;
+      if (px < -20 || py < -20 || px > w + 20 || py > h + 20) continue;
+      const hot = p.cool > 0 ? 1 : 0;
+      ctx.fillStyle = hot ? "rgba(255, 214, 140, 0.9)" : `hsla(${p.hue}, 85%, 68%, 0.75)`;
+      ctx.beginPath();
+      ctx.arc(px, py, hot ? 2.3 : 1.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const sh of state.shocks) {
+      ctx.strokeStyle = `rgba(255, 220, 160, ${sh.a * 0.7})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(cx + sh.x * pix * grow, cy - sh.y * pix * grow, sh.r * pix * grow, sh.r * pix * grow * 0.9, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.font = "500 13px Outfit, Segoe UI, sans-serif";
+  ctx.fillStyle = "rgba(240,208,138,0.82)";
+  const labelA = membrane > 0.4;
+  if (labelA && state.t < 22) {
+    ctx.fillText("barrera atómica de luz", cx + AX * z * 0.15, cy - AY * z - 14);
+    ctx.fillText("estado cuántico", cx - 48, cy + 4);
+  }
+  if (state.t > 24 && state.t < 36) {
+    ctx.fillText("niebla creadora", cx - z * 0.2, cy + Math.min(z, unit) * 0.78);
+  }
+  ctx.restore();
+
+  if (state.sampled) {
+    const len = Math.max(36, 0.22 * grow * pix);
+    const x0 = Math.max(16, cx - unit * 0.15);
+    const yb = Math.min(h - 78, cy + Math.min(unit * 0.92, h * 0.36));
+    ctx.strokeStyle = "rgba(240,208,138,0.85)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x0, yb);
+    ctx.lineTo(x0 + len, yb);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(244,239,228,0.88)";
+    ctx.font = "500 12px Outfit, Segoe UI, sans-serif";
+    ctx.fillText("tramo 0,2  ·  a = " + state.a.toFixed(2).replace(".", ","), x0, yb + 16);
+  }
+
+  drawChart();
+}
+
+function drawChart() {
+  const w = chart.width, h = chart.height;
+  cctx.clearRect(0, 0, w, h);
+  cctx.fillStyle = "rgba(255,255,255,0.02)";
+  cctx.fillRect(0, 0, w, h);
+  const hist = state.hist;
+  if (hist.length < 2) return;
+  const maxG = 1.5;
+  let maxLog = 1;
+  for (const s of hist) {
+    if (s.plasma > 0) maxLog = Math.max(maxLog, Math.log10(s.plasma));
+  }
+  const xOf = (t) => (t / DURATION) * (w - 8) + 4;
+  cctx.beginPath();
+  cctx.strokeStyle = "rgba(126,224,255,0.9)";
+  cctx.lineWidth = 2;
+  let started = false;
+  for (const s of hist) {
+    if (s.plasma <= 0) { started = false; continue; }
+    const x = xOf(s.t);
+    const y = h - 8 - (Math.log10(s.plasma) / maxLog) * (h - 16);
+    if (!started) { cctx.moveTo(x, y); started = true; }
+    else cctx.lineTo(x, y);
+  }
+  cctx.stroke();
+  cctx.beginPath();
+  cctx.strokeStyle = "rgba(240,208,138,0.95)";
+  for (let i = 0; i < hist.length; i++) {
+    const s = hist[i];
+    const x = xOf(s.t);
+    const y = h - 8 - (s.gold / maxG) * (h - 16);
+    if (i === 0) cctx.moveTo(x, y); else cctx.lineTo(x, y);
+  }
+  cctx.stroke();
+  const xNow = xOf(state.t);
+  cctx.strokeStyle = "rgba(255,255,255,0.35)";
+  cctx.beginPath();
+  cctx.moveTo(xNow, 4);
+  cctx.lineTo(xNow, h - 4);
+  cctx.stroke();
+}
+
+function formatNum(x, digits) {
+  if (!isFinite(x)) return "—";
+  const ax = Math.abs(x);
+  if (ax !== 0 && (ax < 0.01 || ax >= 100000)) {
+    return x.toExponential(digits ?? 2).replace(".", ",");
+  }
+  return x.toLocaleString("es", { maximumSignificantDigits: digits ?? 4 });
+}
+function formatYears(y) {
+  if (y <= 0) return "antes del choque";
+  if (y < 1 / 365) {
+    const sec = y * 365.25 * 24 * 3600;
+    if (sec < 120) return formatNum(sec, 3) + " s";
+    return formatNum(sec / 3600, 3) + " h";
+  }
+  if (y < 1e6) return formatNum(y, 3) + " años";
+  if (y < 1e9) return formatNum(y / 1e6, 3) + " millones de años";
+  return formatNum(y / 1e9, 3) + " mil millones de años";
+}
+function formatTemp(t) {
+  if (t <= 0) return "—";
+  if (t >= 1e6) return formatNum(t, 3) + " K";
+  if (t >= 100) return t.toLocaleString("es", { maximumFractionDigits: 0 }) + " K";
+  return t.toLocaleString("es", { maximumSignificantDigits: 3 }) + " K";
+}
+
+function updateUI() {
+  const ph = phaseAt(state.t);
+  document.getElementById("phaseName").textContent = ph.name;
+  document.getElementById("story").textContent = ph.story;
+  document.getElementById("caption").textContent = ph.caption;
+  const clock = cosmicClock(state.t);
+  document.getElementById("vAge").textContent = formatYears(clock.ageYears);
+  document.getElementById("vGold").textContent = clock.ageYears <= 0 ? "0" : formatNum(clock.Tgold, 4);
+  document.getElementById("vPlasma").textContent = formatTemp(clock.Tplasma);
+  document.getElementById("vA").textContent = formatNum(state.a, 4);
+  document.getElementById("vAref").textContent = clock.aRef <= 0 ? "—" : formatNum(clock.aRef, 4);
+  document.getElementById("vSp").textContent = formatNum(state.Sp, 3);
+  document.getElementById("vPhi").textContent = formatNum(state.phi, 3);
+  document.getElementById("vS").textContent = formatNum(state.S, 3);
+  document.getElementById("vF").textContent = state.fusions.toLocaleString("es");
+  const seek = document.getElementById("seek");
+  if (document.activeElement !== seek) seek.value = String(state.t);
+  document.getElementById("btnPlay").textContent = state.running && state.t < DURATION ? "Pausa" : "Seguir";
+  document.getElementById("btnCollapse").disabled = state.sampled;
+  document.getElementById("btnClock").textContent = state.logClock ? "Reloj logarítmico" : "Reloj lineal";
+}
+
+document.getElementById("btnPlay").onclick = () => {
+  if (state.t >= DURATION) reset();
+  state.seekTarget = null;
+  state.running = !state.running;
+  last = performance.now();
+};
+document.getElementById("btnReset").onclick = () => {
+  reset();
+  state.running = true;
+  last = performance.now();
+};
+document.getElementById("btnCollapse").onclick = () => {
+  if (!state.sampled) state.collapseRequest = true;
+};
+document.getElementById("btnClock").onclick = () => { state.logClock = !state.logClock; };
+document.getElementById("speed").oninput = (e) => { state.speed = Number(e.target.value); };
+document.getElementById("intense").oninput = (e) => { state.intensity = Number(e.target.value); };
+function jumpTo(target) {
+  state.running = false;
+  if (target < state.t - 0.08) reset();
+  state.seekTarget = target;
+}
+document.getElementById("seek").oninput = (e) => jumpTo(Number(e.target.value));
+document.querySelectorAll("[data-jump]").forEach((btn) => {
+  btn.onclick = () => jumpTo(Number(btn.dataset.jump));
+});
+
+window.addEventListener("keydown", (e) => {
+  if (e.target.matches("input")) return;
+  if (e.code === "Space") { e.preventDefault(); document.getElementById("btnPlay").click(); }
+  if (e.key === "r" || e.key === "R") document.getElementById("btnReset").click();
+});
+
+state.fftOK = testFFT();
+makeStars();
+reset();
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (state.seekTarget != null && state.t < state.seekTarget - 0.0001) {
+    let n = 0;
+    while (state.t < state.seekTarget - 0.0001 && n < 8) {
+      fixedStep(1 / 60);
+      n++;
+    }
+    if (state.t >= state.seekTarget - 0.0001) state.seekTarget = null;
+  } else if (state.running && state.t < DURATION) {
+    step(dt);
+  }
+  draw();
+  updateUI();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
